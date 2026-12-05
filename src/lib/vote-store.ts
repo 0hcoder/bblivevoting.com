@@ -3,16 +3,20 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { CONTESTANTS, SEASON_INFO } from '../data/contestants';
 
-export const DAILY_VOTE_LIMIT = 3;
+export const VOTE_LIMIT_PER_24H = 1;
+export const COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX_REQUESTS = 12;
+const RATE_LIMIT_MAX_REQUESTS = 10;
 
 export interface LeaderboardEntry {
   id: string;
   slug: string;
   name: string;
   initials: string;
+  imageUrl: string;
   tagline: string;
+  instagramHandle?: string;
+  instagramUrl?: string;
   votes: number;
   percentage: number;
   rank: number;
@@ -26,10 +30,16 @@ export interface LeaderboardSnapshot {
   entries: LeaderboardEntry[];
 }
 
+interface VoteRecord {
+  count: number;
+  lastVoteAt: number;
+  votedForId: string;
+}
+
 interface PersistedState {
   week: number;
   counts: Record<string, number>;
-  dailyVotes: Record<string, Record<string, number>>; // dateKey -> voterHash -> count
+  voterLocks: Record<string, VoteRecord>; // voterKey -> VoteRecord
   updatedAt: string;
 }
 
@@ -37,16 +47,46 @@ type Subscriber = (snapshot: LeaderboardSnapshot) => void;
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const STORE_PATH = path.join(DATA_DIR, 'votes.json');
+const SECRET_PATH = path.join(DATA_DIR, '.hmac-secret');
 
-// Use globalThis so Vite/Astro HMR or module reloads share the same live store & SSE subscribers
 const globalForStore = globalThis as typeof globalThis & {
   __bbVoteState?: PersistedState;
   __bbVoteSubscribers?: Set<Subscriber>;
   __bbRateLimits?: Map<string, number[]>;
+  __bbHmacSecret?: string;
 };
 
-function getTodayKey(): string {
-  return new Date().toISOString().slice(0, 10);
+function getHmacSecret(): string {
+  if (globalForStore.__bbHmacSecret) {
+    return globalForStore.__bbHmacSecret;
+  }
+  const envSecret =
+    (import.meta.env.VOTE_HMAC_SECRET as string | undefined) || process.env.VOTE_HMAC_SECRET;
+  if (envSecret && envSecret.length >= 16) {
+    globalForStore.__bbHmacSecret = envSecret;
+    return envSecret;
+  }
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (fs.existsSync(SECRET_PATH)) {
+      const existing = fs.readFileSync(SECRET_PATH, 'utf-8').trim();
+      if (existing.length >= 32) {
+        globalForStore.__bbHmacSecret = existing;
+        return existing;
+      }
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(SECRET_PATH, generated, { encoding: 'utf-8', mode: 0o600 });
+    globalForStore.__bbHmacSecret = generated;
+    return generated;
+  } catch {
+    const fallback = crypto.randomBytes(32).toString('hex');
+    globalForStore.__bbHmacSecret = fallback;
+    return fallback;
+  }
 }
 
 function createInitialState(): PersistedState {
@@ -59,7 +99,7 @@ function createInitialState(): PersistedState {
   return {
     week: SEASON_INFO.currentWeek,
     counts,
-    dailyVotes: {},
+    voterLocks: {},
     updatedAt: new Date().toISOString(),
   };
 }
@@ -74,18 +114,20 @@ function loadState(): PersistedState {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8');
       const parsed = JSON.parse(raw) as PersistedState;
       if (parsed && parsed.counts && parsed.week === SEASON_INFO.currentWeek) {
-        // Ensure all currently nominated contestants exist in counts
         for (const c of CONTESTANTS) {
           if (c.status === 'nominated' && typeof parsed.counts[c.id] !== 'number') {
             parsed.counts[c.id] = c.initialVotes;
           }
+        }
+        if (!parsed.voterLocks || typeof parsed.voterLocks !== 'object') {
+          parsed.voterLocks = {};
         }
         globalForStore.__bbVoteState = parsed;
         return parsed;
       }
     }
   } catch {
-    // Fall back to fresh seed if file is corrupted
+    // Fall back to fresh seed
   }
 
   const fresh = createInitialState();
@@ -99,19 +141,23 @@ function persistState(state: PersistedState): void {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    // Prune older date keys so the JSON stays compact
-    const today = getTodayKey();
-    const prunedDaily: Record<string, Record<string, number>> = {};
-    if (state.dailyVotes[today]) {
-      prunedDaily[today] = state.dailyVotes[today];
+    const now = Date.now();
+    const activeLocks: Record<string, VoteRecord> = {};
+    for (const [k, rec] of Object.entries(state.voterLocks)) {
+      if (now - rec.lastVoteAt < COOLDOWN_MS) {
+        activeLocks[k] = rec;
+      }
     }
     const toWrite: PersistedState = {
       ...state,
-      dailyVotes: prunedDaily,
+      voterLocks: activeLocks,
     };
-    fs.writeFileSync(STORE_PATH, JSON.stringify(toWrite, null, 2), 'utf-8');
+    // Atomic write via temp file + rename to prevent corruption under concurrent requests
+    const tmpPath = `${STORE_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(toWrite, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, STORE_PATH);
   } catch {
-    // Non-fatal in read-only environments; in-memory state still works
+    // Non-fatal in read-only environments
   }
 }
 
@@ -138,7 +184,10 @@ export function buildSnapshot(): LeaderboardSnapshot {
     slug: c.slug,
     name: c.name,
     initials: c.initials,
+    imageUrl: c.imageUrl,
     tagline: c.tagline,
+    instagramHandle: c.instagramHandle,
+    instagramUrl: c.instagramUrl,
     votes: state.counts[c.id] ?? 0,
   }));
 
@@ -171,14 +220,89 @@ export function subscribeLeaderboard(cb: Subscriber): () => void {
 
 export function computeVoterHash(ip: string, fingerprint: string): string {
   const cleanFp = fingerprint.trim().slice(0, 128) || 'anon';
-  return crypto.createHash('sha256').update(`${ip}|${cleanFp}`).digest('hex').slice(0, 24);
+  const secret = getHmacSecret();
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${ip}|${cleanFp}`)
+    .digest('hex')
+    .slice(0, 24);
 }
 
-export function getRemainingVotes(voterHash: string): number {
+/** Sign a voter token for HTTP-only cookie verification */
+export function signVoterCookie(voterHash: string, votedForId: string, lastVoteAt: number): string {
+  const payload = `${voterHash}.${votedForId}.${lastVoteAt}`;
+  const sig = crypto.createHmac('sha256', getHmacSecret()).update(payload).digest('hex').slice(0, 32);
+  return `${payload}.${sig}`;
+}
+
+/** Verify signed HTTP-only voter cookie */
+export function verifyVoterCookie(
+  cookieValue: string | undefined
+): { voterHash: string; votedForId: string; lastVoteAt: number } | null {
+  if (!cookieValue) return null;
+  const parts = cookieValue.split('.');
+  if (parts.length !== 4) return null;
+  const [voterHash, votedForId, tsStr, sig] = parts;
+  const lastVoteAt = Number(tsStr);
+  if (!voterHash || !votedForId || !Number.isFinite(lastVoteAt) || !sig) return null;
+
+  const expected = crypto
+    .createHmac('sha256', getHmacSecret())
+    .update(`${voterHash}.${votedForId}.${lastVoteAt}`)
+    .digest('hex')
+    .slice(0, 32);
+
+  try {
+    const a = Buffer.from(sig, 'utf-8');
+    const b = Buffer.from(expected, 'utf-8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  return { voterHash, votedForId, lastVoteAt };
+}
+
+export interface VoterStatus {
+  canVote: boolean;
+  remainingVotes: number;
+  nextVoteAt: string | null;
+  votedForId: string | null;
+}
+
+export function getVoterStatus(voterHash: string, cookieRaw?: string): VoterStatus {
   const state = loadState();
-  const today = getTodayKey();
-  const used = state.dailyVotes[today]?.[voterHash] ?? 0;
-  return Math.max(0, DAILY_VOTE_LIMIT - used);
+  const now = Date.now();
+
+  const record = state.voterLocks[voterHash];
+  if (record && now - record.lastVoteAt < COOLDOWN_MS) {
+    return {
+      canVote: false,
+      remainingVotes: 0,
+      nextVoteAt: new Date(record.lastVoteAt + COOLDOWN_MS).toISOString(),
+      votedForId: record.votedForId,
+    };
+  }
+
+  // Also check signed HTTP-only cookie so changing IP/localStorage doesn't bypass 24h lock
+  const verifiedCookie = verifyVoterCookie(cookieRaw);
+  if (verifiedCookie && now - verifiedCookie.lastVoteAt < COOLDOWN_MS) {
+    return {
+      canVote: false,
+      remainingVotes: 0,
+      nextVoteAt: new Date(verifiedCookie.lastVoteAt + COOLDOWN_MS).toISOString(),
+      votedForId: verifiedCookie.votedForId,
+    };
+  }
+
+  return {
+    canVote: true,
+    remainingVotes: VOTE_LIMIT_PER_24H,
+    nextVoteAt: null,
+    votedForId: null,
+  };
 }
 
 export function checkRateLimit(ip: string): { allowed: boolean; retryAfterSeconds?: number } {
@@ -203,10 +327,15 @@ export interface CastVoteResult {
   status: number;
   error?: string;
   snapshot?: LeaderboardSnapshot;
-  remainingVotes?: number;
+  voterStatus?: VoterStatus;
+  cookieValue?: string;
 }
 
-export function castVote(contestantId: string, voterHash: string): CastVoteResult {
+export function castVote(
+  contestantId: string,
+  voterHash: string,
+  cookieRaw?: string
+): CastVoteResult {
   const state = loadState();
   const contestant = CONTESTANTS.find((c) => c.id === contestantId);
 
@@ -222,31 +351,36 @@ export function castVote(contestantId: string, voterHash: string): CastVoteResul
     };
   }
 
-  const today = getTodayKey();
-  if (!state.dailyVotes[today]) {
-    state.dailyVotes[today] = {};
-  }
-
-  const usedToday = state.dailyVotes[today][voterHash] ?? 0;
-  if (usedToday >= DAILY_VOTE_LIMIT) {
+  const currentStatus = getVoterStatus(voterHash, cookieRaw);
+  if (!currentStatus.canVote) {
     return {
       ok: false,
       status: 429,
-      error: `Daily limit reached (${DAILY_VOTE_LIMIT} votes per day). Come back tomorrow.`,
-      remainingVotes: 0,
+      error: 'You have already voted. You can vote again after 24 hours.',
+      voterStatus: currentStatus,
     };
   }
 
+  const now = Date.now();
   state.counts[contestantId] = (state.counts[contestantId] ?? 0) + 1;
-  state.dailyVotes[today][voterHash] = usedToday + 1;
+  state.voterLocks[voterHash] = {
+    count: 1,
+    lastVoteAt: now,
+    votedForId: contestantId,
+  };
   state.updatedAt = new Date().toISOString();
 
   persistState(state);
 
   const snapshot = buildSnapshot();
-  const remainingVotes = Math.max(0, DAILY_VOTE_LIMIT - state.dailyVotes[today][voterHash]);
+  const voterStatus: VoterStatus = {
+    canVote: false,
+    remainingVotes: 0,
+    nextVoteAt: new Date(now + COOLDOWN_MS).toISOString(),
+    votedForId: contestantId,
+  };
+  const cookieValue = signVoterCookie(voterHash, contestantId, now);
 
-  // Broadcast immediately to every connected SSE client
   for (const sub of getSubscribers()) {
     try {
       sub(snapshot);
@@ -259,6 +393,7 @@ export function castVote(contestantId: string, voterHash: string): CastVoteResul
     ok: true,
     status: 200,
     snapshot,
-    remainingVotes,
+    voterStatus,
+    cookieValue,
   };
 }

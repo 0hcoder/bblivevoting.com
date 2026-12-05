@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+  <defs>
+    <radialGradient id="g" cx="30%" cy="25%" r="75%">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#2b1d17" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+  <rect width="160" height="160" fill="#2b1d17"/>
+  <rect width="160" height="160" fill="url(#g)"/>
+  <circle cx="80" cy="60" r="26" fill="#ffffff" fill-opacity="0.16"/>
+  <path d="M36 144c4-26 22-40 44-40s40 14 44 40" fill="#ffffff" fill-opacity="0.14"/>
+  <text x="80" y="138" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="600" fill="#ffffff" fill-opacity="0.88" letter-spacing="1.5">AD</text>
+</svg>

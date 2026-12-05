@@ -64,8 +64,8 @@ const steps = [
         How We Keep This Leaderboard Fair
       </h2>
       <ul class="mt-4 space-y-2.5 text-sm text-body">
-        <li>• Limited to <strong>3 votes per user per day</strong> using IP + browser fingerprint checks.</li>
-        <li>• Protected by <strong>Cloudflare Turnstile</strong> bot verification and API rate limiting.</li>
+        <li>• Limited to <strong>1 vote per user every 24 hours</strong> using HMAC-signed cookies, IP, and browser fingerprint checks.</li>
+        <li>• Protected by <strong>Cloudflare Turnstile</strong> on your first vote, API rate limiting, and CSRF origin checks.</li>
         <li>• Broadcasts updates instantaneously over <strong>Server-Sent Events (SSE)</strong> with no refresh required.</li>
       </ul>
       <div class="mt-6">

@@ -2,7 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import LiveLeaderboard from '../components/LiveLeaderboard';
 import { SEASON_INFO } from '../data/contestants';
-import { buildSnapshot, DAILY_VOTE_LIMIT } from '../lib/vote-store';
+import { buildSnapshot } from '../lib/vote-store';
 
 export const prerender = false;
 
@@ -15,54 +15,40 @@ const turnstileSiteKey =
   title="Bigg Boss 20 Live Voting & Real-Time Leaderboard — bblivevoting.com"
   description="Vote in the real-time Bigg Boss 20 unofficial fan poll. Watch live standings update instantly with zero refresh."
 >
-  <!-- Hero Band with DESIGN.md Mesh Gradient -->
+  <!-- Direct-to-Vote Leaderboard Band (First Thing on Page) -->
   <section class="hero-mesh border-b border-hairline">
-    <div class="mx-auto max-w-[1200px] px-4 py-16 sm:px-6 sm:py-24">
-      <div class="max-w-3xl">
-        <p class="mono-eyebrow mb-4">{SEASON_INFO.votingWindowNote}</p>
-        <h1 class="text-4xl sm:text-5xl font-semibold tracking-[-0.05em] leading-[1.05] text-ink">
-          Real-time Bigg Boss 20 fan voting leaderboard.
-        </h1>
-        <p class="mt-5 max-w-2xl text-base sm:text-lg text-body leading-relaxed">
-          Cast your daily fan vote and watch standings update instantaneously across every connected viewer — no page refresh, no ad clutter.
-        </p>
-
-        <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <a
-            href="#leaderboard-heading"
-            class="inline-flex h-11 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-on-primary hover:opacity-90 transition-opacity"
-          >
-            Vote in Live Poll
-          </a>
-          <a
-            href="/how-to-vote"
-            class="inline-flex h-11 items-center justify-center rounded-full border border-hairline bg-elevated px-6 text-sm font-medium text-ink hover:bg-soft transition-colors"
-          >
-            Official JioHotstar Guide
-          </a>
+    <div class="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10">
+      <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="mono-eyebrow mb-2">{SEASON_INFO.votingWindowNote}</p>
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-ink">
+            Bigg Boss 20 Live Voting
+          </h1>
+          <p class="mt-1.5 text-sm text-body">
+            Unofficial real-time fan poll. Official eviction votes happen on{' '}
+            <a href="/how-to-vote" class="text-link hover:underline font-medium">JioHotstar</a>.
+          </p>
         </div>
 
-        <p class="mt-5 text-xs text-mute">
-          Unofficial community fan poll. Official eviction votes must be submitted on{' '}
-          <a href="/how-to-vote" class="text-link hover:underline">JioHotstar</a>.
-        </p>
+        <a
+          href="/how-to-vote"
+          class="inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-elevated px-4 text-xs font-medium text-ink hover:bg-soft transition-colors"
+        >
+          How to Vote Officially &rarr;
+        </a>
       </div>
+
+      <LiveLeaderboard
+        client:load
+        initialSnapshot={initialSnapshot}
+        turnstileSiteKey={turnstileSiteKey}
+      />
     </div>
   </section>
 
-  <!-- Live Leaderboard Band -->
-  <section class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
-    <LiveLeaderboard
-      client:load
-      initialSnapshot={initialSnapshot}
-      dailyLimit={DAILY_VOTE_LIMIT}
-      turnstileSiteKey={turnstileSiteKey}
-    />
-  </section>
-
-  <!-- Feature Strip -->
-  <section class="border-t border-hairline bg-canvas">
-    <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+  <!-- Season 20 Quick Links -->
+  <section class="bg-canvas">
+    <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-14">
       <p class="mono-eyebrow mb-3">Explore Season 20</p>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <a

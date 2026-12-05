@@ -5,6 +5,7 @@ export interface Contestant {
   slug: string;
   name: string;
   initials: string;
+  imageUrl: string;
   tagline: string;
   profession: string;
   hometown: string;
@@ -13,6 +14,8 @@ export interface Contestant {
   initialVotes: number;
   bio: string;
   highlights: string[];
+  instagramHandle?: string;
+  instagramUrl?: string;
 }
 
 export interface WeeklyNomination {
@@ -25,17 +28,18 @@ export interface WeeklyNomination {
   savedNote?: string;
 }
 
-export const SEASON_INFO = {
+export const SEASON_INFO = Object.freeze({
   seasonNumber: 20,
   title: 'Bigg Boss 20',
   currentWeek: 13,
   votingWindowNote: 'Week 13 Fan Poll • Closes Sunday 10:00 PM IST',
-};
+});
 
 export const CONTESTANTS: Contestant[] = [
   {
     id: 'tanmay-singh',
     slug: 'tanmay-singh',
+    imageUrl: '/images/contestants/tanmay-singh.jpg',
     name: 'Tanmay Singh',
     initials: 'TS',
     tagline: 'Esports creator & strategist',
@@ -49,10 +53,13 @@ export const CONTESTANTS: Contestant[] = [
       'Led Team Alpha to 3 consecutive luxury budget wins',
       'Zero personal fouls across 13 weeks',
     ],
+    instagramHandle: 'scoutop',
+    instagramUrl: 'https://www.instagram.com/scoutop/',
   },
   {
     id: 'arishfa-khan',
     slug: 'arishfa-khan',
+    imageUrl: '/images/contestants/arishfa-khan.jpg',
     name: 'Arishfa Khan',
     initials: 'AK',
     tagline: 'Television actor & digital storyteller',
@@ -66,10 +73,13 @@ export const CONTESTANTS: Contestant[] = [
       'Winner of the Week 9 Endurance Arena task',
       'Top trending housemate on social polls',
     ],
+    instagramHandle: 'arishfakhan138',
+    instagramUrl: 'https://www.instagram.com/arishfakhan138/',
   },
   {
     id: 'qazi-ahmad-tauqeer',
     slug: 'qazi-ahmad-tauqeer',
+    imageUrl: '/images/contestants/qazi-ahmad-tauqeer.jpg',
     name: 'Qazi Ahmad Tauqeer',
     initials: 'QT',
     tagline: 'Singer, performer & wildcard voice',
@@ -82,10 +92,13 @@ export const CONTESTANTS: Contestant[] = [
       'Saved by audience mandate in Week 8 & Week 12',
       'Composed the house anthem during Diwali special',
     ],
+    instagramHandle: 'qazitouqeer_official',
+    instagramUrl: 'https://www.instagram.com/qazitouqeer_official/',
   },
   {
     id: 'aamrapali-dubey',
     slug: 'aamrapali-dubey',
+    imageUrl: '/images/contestants/aamrapali-dubey.jpg',
     name: 'Aamrapali Dubey',
     initials: 'AD',
     tagline: 'Regional cinema star & house anchor',
@@ -98,10 +111,13 @@ export const CONTESTANTS: Contestant[] = [
       'Named Best Entertainer in Week 10',
       'Held captaincy for 2 consecutive weeks',
     ],
+    instagramHandle: 'aamrapali1101',
+    instagramUrl: 'https://www.instagram.com/aamrapali1101/',
   },
   {
     id: 'mahhi-vij',
     slug: 'mahhi-vij',
+    imageUrl: '/images/contestants/mahhi-vij.jpg',
     name: 'Mahhi Vij',
     initials: 'MV',
     tagline: 'Veteran TV actor & outspoken realist',
@@ -114,10 +130,13 @@ export const CONTESTANTS: Contestant[] = [
       'Won Ticket to Mid-Season Finale immunity',
       'Most decisive nomination call in Week 13',
     ],
+    instagramHandle: 'mahhivij',
+    instagramUrl: 'https://www.instagram.com/mahhivij/',
   },
   {
     id: 'yung-dsa',
     slug: 'yung-dsa',
+    imageUrl: '/images/contestants/yung-dsa.jpg',
     name: 'Yung DSA',
     initials: 'YD',
     tagline: 'Independent hip-hop artist',
@@ -130,10 +149,13 @@ export const CONTESTANTS: Contestant[] = [
       'Viral freestyle performance in Week 7',
       'Won 2 physical task medallions',
     ],
+    instagramHandle: 'yung_dsa',
+    instagramUrl: 'https://www.instagram.com/yung_dsa/',
   },
   {
     id: 'uditi-singh',
     slug: 'uditi-singh',
+    imageUrl: '/images/contestants/uditi-singh.jpg',
     name: 'Uditi Singh',
     initials: 'US',
     tagline: 'Model, entrepreneur & quiet contender',
@@ -146,10 +168,13 @@ export const CONTESTANTS: Contestant[] = [
       'Finished top 2 in the 6-hour freeze challenge',
       'Saved in Week 11 double-eviction scare',
     ],
+    instagramHandle: 'uditisinghh',
+    instagramUrl: 'https://www.instagram.com/uditisinghh/',
   },
   {
     id: 'gullu-sharma',
     slug: 'gullu-sharma',
+    imageUrl: '/images/contestants/gullu-sharma.svg',
     name: 'Gullu Sharma',
     initials: 'GS',
     tagline: 'Stand-up comic & crowd pleaser',
@@ -166,6 +191,7 @@ export const CONTESTANTS: Contestant[] = [
   {
     id: 'rohan-kapoor',
     slug: 'rohan-kapoor',
+    imageUrl: '/images/contestants/rohan-kapoor.svg',
     name: 'Rohan Kapoor',
     initials: 'RK',
     tagline: 'Fitness coach & reality alum',
@@ -181,6 +207,7 @@ export const CONTESTANTS: Contestant[] = [
   {
     id: 'meera-nair',
     slug: 'meera-nair',
+    imageUrl: '/images/contestants/meera-nair.svg',
     name: 'Meera Nair',
     initials: 'MN',
     tagline: 'Lifestyle vlogger & dancer',
@@ -197,6 +224,7 @@ export const CONTESTANTS: Contestant[] = [
   {
     id: 'kabir-malhotra',
     slug: 'kabir-malhotra',
+    imageUrl: '/images/contestants/kabir-malhotra.svg',
     name: 'Kabir Malhotra',
     initials: 'KM',
     tagline: 'Music video director & choreographer',
@@ -213,6 +241,7 @@ export const CONTESTANTS: Contestant[] = [
   {
     id: 'sana-qureshi',
     slug: 'sana-qureshi',
+    imageUrl: '/images/contestants/sana-qureshi.svg',
     name: 'Sana Qureshi',
     initials: 'SQ',
     tagline: 'Radio host & debate panelist',

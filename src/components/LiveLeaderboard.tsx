@@ -3,7 +3,6 @@ import type { LeaderboardEntry, LeaderboardSnapshot } from '../lib/vote-store';
 
 interface Props {
   initialSnapshot: LeaderboardSnapshot;
-  dailyLimit: number;
   turnstileSiteKey?: string;
 }
 
@@ -15,6 +14,7 @@ declare global {
         options: {
           sitekey: string;
           theme?: 'light' | 'dark' | 'auto';
+          appearance?: 'always' | 'execute' | 'interaction-only';
           callback: (token: string) => void;
           'expired-callback'?: () => void;
           'error-callback'?: () => void;
@@ -49,13 +49,61 @@ function getOrCreateFingerprint(): string {
   }
 }
 
+function formatCooldownRemaining(nextVoteAtIso: string | null): string {
+  if (!nextVoteAtIso) return '';
+  const diffMs = Math.max(0, new Date(nextVoteAtIso).getTime() - Date.now());
+  const totalMins = Math.ceil(diffMs / 60_000);
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours <= 0 && mins <= 0) return 'now';
+  if (hours === 0) return `${mins}m`;
+  return `${hours}h ${mins}m`;
+}
+
+function getRankTheme(rank: number) {
+  if (rank === 1) {
+    return {
+      rankBadge:
+        'border-[#d4af37]/50 bg-[#d4af37]/15 text-[#8a6a0a] dark:border-[#f5d061]/45 dark:bg-[#f5d061]/15 dark:text-[#f5d061]',
+      frameFilter: '',
+      bar: 'bg-[#d4af37] dark:bg-[#f5d061]',
+      rowBg: 'bg-[#d4af37]/[0.04] dark:bg-[#f5d061]/[0.04]',
+    };
+  }
+  if (rank === 2) {
+    return {
+      rankBadge:
+        'border-[#94a3b8]/55 bg-[#94a3b8]/15 text-[#475569] dark:border-[#cbd5e1]/40 dark:bg-[#cbd5e1]/12 dark:text-[#e2e8f0]',
+      frameFilter: 'grayscale brightness-125 contrast-110',
+      bar: 'bg-[#64748b] dark:bg-[#cbd5e1]',
+      rowBg: 'bg-[#94a3b8]/[0.03] dark:bg-[#cbd5e1]/[0.025]',
+    };
+  }
+  if (rank === 3) {
+    return {
+      rankBadge:
+        'border-[#cd7f32]/50 bg-[#cd7f32]/15 text-[#8c4e14] dark:border-[#e29d5c]/45 dark:bg-[#e29d5c]/14 dark:text-[#e29d5c]',
+      frameFilter: '-hue-rotate-15 saturate-150 brightness-85',
+      bar: 'bg-[#cd7f32] dark:bg-[#e29d5c]',
+      rowBg: 'bg-[#cd7f32]/[0.03] dark:bg-[#e29d5c]/[0.025]',
+    };
+  }
+  return {
+    rankBadge: 'border-hairline bg-canvas text-body',
+    frameFilter: '',
+    bar: 'bg-ink/45',
+    rowBg: 'hover:bg-soft/30',
+  };
+}
+
 export default function LiveLeaderboard({
   initialSnapshot,
-  dailyLimit,
   turnstileSiteKey,
 }: Props) {
   const [snapshot, setSnapshot] = useState<LeaderboardSnapshot>(initialSnapshot);
-  const [remainingVotes, setRemainingVotes] = useState<number>(dailyLimit);
+  const [canVote, setCanVote] = useState<boolean>(true);
+  const [nextVoteAt, setNextVoteAt] = useState<string | null>(null);
+  const [votedForId, setVotedForId] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<'connecting' | 'live' | 'reconnecting'>(
     'connecting'
   );
@@ -65,7 +113,6 @@ export default function LiveLeaderboard({
     text: string;
   } | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string>('');
-  const [turnstileReady, setTurnstileReady] = useState<boolean>(false);
   const [fingerprint, setFingerprint] = useState<string>('');
   const [mounted, setMounted] = useState<boolean>(false);
 
@@ -83,25 +130,19 @@ export default function LiveLeaderboard({
     const fp = getOrCreateFingerprint();
     setFingerprint(fp);
 
-    // Fetch user's remaining daily votes on mount
     fetch(`/api/leaderboard?fp=${encodeURIComponent(fp)}`)
       .then((r) => r.json())
       .then((data) => {
-        if (typeof data.remainingVotes === 'number') {
-          setRemainingVotes(data.remainingVotes);
-        }
-        if (data.entries) {
-          setSnapshot(data);
-        }
+        if (typeof data.canVote === 'boolean') setCanVote(data.canVote);
+        if (data.nextVoteAt !== undefined) setNextVoteAt(data.nextVoteAt);
+        if (data.votedForId !== undefined) setVotedForId(data.votedForId);
+        if (data.entries) setSnapshot(data);
       })
       .catch(() => {});
 
-    // Connect to Server-Sent Events stream for instant updates across all clients
     const es = new EventSource('/api/stream');
 
-    es.onopen = () => {
-      setConnectionState('live');
-    };
+    es.onopen = () => setConnectionState('live');
 
     const handlePayload = (event: MessageEvent) => {
       try {
@@ -110,33 +151,27 @@ export default function LiveLeaderboard({
         if (newLeader && prevLeaderIdRef.current && newLeader.id !== prevLeaderIdRef.current) {
           setStatusMessage({
             type: 'info',
-            text: `${newLeader.name} just moved to #1 on the live leaderboard.`,
+            text: `${newLeader.name} moved to #1.`,
           });
         }
-        if (newLeader) {
-          prevLeaderIdRef.current = newLeader.id;
-        }
+        if (newLeader) prevLeaderIdRef.current = newLeader.id;
         setSnapshot(next);
         setConnectionState('live');
       } catch {
-        // Ignore malformed SSE frame
+        // Ignore malformed frame
       }
     };
 
     es.addEventListener('snapshot', handlePayload);
     es.addEventListener('update', handlePayload);
+    es.onerror = () => setConnectionState('reconnecting');
 
-    es.onerror = () => {
-      setConnectionState('reconnecting');
-    };
-
-    return () => {
-      es.close();
-    };
+    return () => es.close();
   }, []);
 
-  // Load Cloudflare Turnstile widget
+  // Load silent interaction-only Turnstile only when eligible for first vote
   useEffect(() => {
+    if (!canVote) return;
     let cancelled = false;
 
     const renderWidget = () => {
@@ -146,19 +181,11 @@ export default function LiveLeaderboard({
       turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
         sitekey: effectiveSiteKey,
         theme: 'auto',
-        callback: (token: string) => {
-          setTurnstileToken(token);
-          setTurnstileReady(true);
-        },
-        'expired-callback': () => {
-          setTurnstileToken('');
-          setTurnstileReady(false);
-        },
+        appearance: 'interaction-only',
+        callback: (token: string) => setTurnstileToken(token),
+        'expired-callback': () => setTurnstileToken(''),
         'error-callback': () => {
-          if (isTestMode) {
-            setTurnstileToken('dev-local-fallback');
-            setTurnstileReady(true);
-          }
+          if (isTestMode) setTurnstileToken('dev-local-fallback');
         },
       });
     };
@@ -177,10 +204,7 @@ export default function LiveLeaderboard({
         script.dataset.turnstileScript = 'true';
         script.onload = renderWidget;
         script.onerror = () => {
-          if (isTestMode) {
-            setTurnstileToken('dev-local-fallback');
-            setTurnstileReady(true);
-          }
+          if (isTestMode) setTurnstileToken('dev-local-fallback');
         };
         document.head.appendChild(script);
       } else {
@@ -195,9 +219,9 @@ export default function LiveLeaderboard({
         turnstileWidgetIdRef.current = undefined;
       }
     };
-  }, [effectiveSiteKey, isTestMode]);
+  }, [canVote, effectiveSiteKey, isTestMode]);
 
-  // Smooth FLIP rank-change animation (transform-only, honors prefers-reduced-motion)
+  // Smooth FLIP rank-change animation
   useLayoutEffect(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -206,9 +230,7 @@ export default function LiveLeaderboard({
     const nextTops = new Map<string, number>();
     snapshot.entries.forEach((entry) => {
       const el = rowRefs.current.get(entry.id);
-      if (el) {
-        nextTops.set(entry.id, el.getBoundingClientRect().top);
-      }
+      if (el) nextTops.set(entry.id, el.getBoundingClientRect().top);
     });
 
     if (!prefersReduced && prevTopsRef.current.size > 0) {
@@ -236,13 +258,13 @@ export default function LiveLeaderboard({
   }, [snapshot.entries]);
 
   const handleVote = async (entry: LeaderboardEntry) => {
-    if (votingId || remainingVotes <= 0) return;
+    if (votingId || !canVote) return;
 
     const tokenToSend = turnstileToken || (isTestMode ? 'dev-local-fallback' : '');
     if (!tokenToSend) {
       setStatusMessage({
         type: 'error',
-        text: 'Please complete the human verification check below before voting.',
+        text: 'Human verification is still loading. Please wait a moment and try again.',
       });
       return;
     }
@@ -264,31 +286,22 @@ export default function LiveLeaderboard({
       const data = await res.json();
 
       if (!res.ok || !data.ok) {
+        if (typeof data.canVote === 'boolean') setCanVote(data.canVote);
+        if (data.nextVoteAt !== undefined) setNextVoteAt(data.nextVoteAt);
+        if (data.votedForId !== undefined) setVotedForId(data.votedForId);
         setStatusMessage({
           type: 'error',
           text: data.error || 'Could not submit your vote. Please try again.',
         });
-        if (typeof data.remainingVotes === 'number') {
-          setRemainingVotes(data.remainingVotes);
-        }
       } else {
-        if (data.snapshot) {
-          setSnapshot(data.snapshot);
-        }
-        if (typeof data.remainingVotes === 'number') {
-          setRemainingVotes(data.remainingVotes);
-        }
+        if (data.snapshot) setSnapshot(data.snapshot);
+        setCanVote(false);
+        setNextVoteAt(data.nextVoteAt ?? null);
+        setVotedForId(entry.id);
         setStatusMessage({
           type: 'success',
-          text: `Vote recorded for ${entry.name}. ${data.remainingVotes} of ${dailyLimit} daily votes remaining.`,
+          text: `Voted for ${entry.name}. Locked for 24 hours.`,
         });
-
-        // Reset Turnstile for next vote
-        if (turnstileWidgetIdRef.current && window.turnstile) {
-          setTurnstileToken('');
-          setTurnstileReady(false);
-          window.turnstile.reset(turnstileWidgetIdRef.current);
-        }
       }
     } catch {
       setStatusMessage({
@@ -301,24 +314,18 @@ export default function LiveLeaderboard({
   };
 
   const numberFormatter = new Intl.NumberFormat('en-IN');
-  const formattedUpdated = mounted
-    ? new Intl.DateTimeFormat('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(snapshot.updatedAt))
-    : 'Live';
+  const cooldownText = mounted && !canVote ? formatCooldownRemaining(nextVoteAt) : '';
 
   return (
     <section aria-labelledby="leaderboard-heading" className="w-full">
       <div className="rounded-[16px] border border-hairline bg-elevated shadow-[var(--shadow-whisper)] overflow-hidden">
-        {/* Top Metadata Bar */}
-        <div className="flex flex-col gap-3 border-b border-hairline px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-xs font-mono font-medium text-ink">
+        {/* Compact Top Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2 py-0.5 text-[11px] font-mono font-medium text-ink">
               <span
                 aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${
+                className={`h-1.5 w-1.5 rounded-full ${
                   connectionState === 'live'
                     ? 'bg-link animate-pulse'
                     : connectionState === 'connecting'
@@ -327,47 +334,37 @@ export default function LiveLeaderboard({
                 }`}
               />
               {connectionState === 'live'
-                ? 'LIVE • SSE'
+                ? 'LIVE'
                 : connectionState === 'connecting'
-                  ? 'CONNECTING…'
-                  : 'RECONNECTING…'}
+                  ? 'SYNC…'
+                  : 'RETRY…'}
             </span>
-            <h2 id="leaderboard-heading" className="text-base font-semibold tracking-tight text-ink">
-              Week {snapshot.week} Live Standings
+            <h2 id="leaderboard-heading" className="text-sm sm:text-base font-semibold tracking-tight text-ink">
+              Week {snapshot.week} Standings
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-mute tabular-nums">
+          <div className="flex items-center gap-3 text-xs font-mono text-mute tabular-nums">
             <span>
-              Total Votes:{' '}
+              Total:{' '}
               <strong className="text-ink font-medium">
                 {numberFormatter.format(snapshot.totalVotes)}
               </strong>
             </span>
             <span aria-hidden="true" className="text-hairline">|</span>
             <span>
-              Your Quota:{' '}
-              <strong className="text-ink font-medium">
-                {remainingVotes}/{dailyLimit} left today
-              </strong>
+              {canVote ? (
+                <strong className="text-ink font-medium">1 vote / 24h</strong>
+              ) : (
+                <strong className="text-ink font-medium">Next: {cooldownText || '24h'}</strong>
+              )}
             </span>
-            <span aria-hidden="true" className="hidden sm:inline text-hairline">|</span>
-            <span className="hidden sm:inline">Updated {formattedUpdated}</span>
           </div>
         </div>
 
-        {/* Turnstile & Status Bar */}
-        <div className="flex flex-col gap-3 border-b border-hairline bg-canvas/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-3">
-            <div ref={turnstileContainerRef} className="min-h-[36px] flex items-center" />
-            {!turnstileReady && isTestMode && (
-              <span className="text-xs text-mute">
-                Human verification ready (test mode)
-              </span>
-            )}
-          </div>
-
-          <div aria-live="polite" className="min-h-[20px] text-xs">
+        {/* Status / Cooldown Line */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-canvas/50 px-4 py-2 sm:px-5">
+          <div aria-live="polite" className="text-xs">
             {statusMessage ? (
               <p
                 className={
@@ -380,20 +377,26 @@ export default function LiveLeaderboard({
               >
                 {statusMessage.text}
               </p>
-            ) : (
-              <p className="text-mute">
-                Select a nominated housemate to cast your instant vote.
+            ) : !canVote ? (
+              <p className="text-body">
+                Vote locked for 24h. Next vote in{' '}
+                <strong className="text-ink font-medium">{cooldownText || '24h'}</strong>.
               </p>
+            ) : (
+              <p className="text-mute">Tap Vote to support a housemate (1 vote / 24h).</p>
             )}
           </div>
+
+          {canVote && <div ref={turnstileContainerRef} className="empty:hidden" />}
         </div>
 
-        {/* Leaderboard Rows */}
+        {/* Compact Single-Line Leaderboard Rows */}
         <div className="divide-y divide-hairline">
           {snapshot.entries.map((entry) => {
-            const isLeader = entry.rank === 1;
+            const theme = getRankTheme(entry.rank);
             const isVotingThis = votingId === entry.id;
-            const disabled = Boolean(votingId) || remainingVotes <= 0;
+            const isVotedTarget = !canVote && votedForId === entry.id;
+            const disabled = Boolean(votingId) || !canVote;
 
             return (
               <div
@@ -402,55 +405,86 @@ export default function LiveLeaderboard({
                   if (el) rowRefs.current.set(entry.id, el);
                   else rowRefs.current.delete(entry.id);
                 }}
-                className={`relative px-4 py-4 sm:px-6 transition-colors ${
-                  isLeader ? 'bg-soft/45' : 'hover:bg-soft/25'
-                }`}
+                className={`relative px-3.5 py-3 sm:px-5 transition-colors ${theme.rowBg}`}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  {/* Left: Rank + Avatar + Name */}
-                  <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+                  {/* Left: Rank + PFP with Crown/Medal + Name */}
+                  <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                     <span
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] font-mono text-xs font-medium tabular-nums ${
-                        isLeader
-                          ? 'bg-primary text-on-primary'
-                          : 'border border-hairline bg-canvas text-body'
-                      }`}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border font-mono text-[11px] font-semibold tabular-nums ${theme.rankBadge}`}
                     >
                       #{entry.rank}
                     </span>
 
-                    <div
-                      aria-hidden="true"
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-canvas text-xs font-mono font-medium text-ink"
-                    >
-                      {entry.initials}
-                    </div>
+                    {(() => {
+                      const pfp =
+                        entry.rank <= 3 ? (
+                          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center p-1">
+                            <img
+                              src={entry.imageUrl}
+                              alt={entry.name}
+                              width={40}
+                              height={40}
+                              loading="eager"
+                              className="h-full w-full rounded-[6px] bg-canvas object-cover"
+                            />
+                            <img
+                              src="/images/frames/gold-frame.png"
+                              alt=""
+                              aria-hidden="true"
+                              width={48}
+                              height={48}
+                              className={`pointer-events-none absolute inset-0 h-full w-full object-contain ${theme.frameFilter}`}
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={entry.imageUrl}
+                            alt={entry.name}
+                            width={40}
+                            height={40}
+                            loading="eager"
+                            className="h-10 w-10 shrink-0 rounded-full border border-hairline bg-canvas object-cover"
+                          />
+                        );
+
+                      return entry.instagramUrl ? (
+                        <a
+                          href={entry.instagramUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${entry.name} on Instagram (@${entry.instagramHandle})`}
+                          title={`@${entry.instagramHandle} on Instagram`}
+                          className="shrink-0 rounded-full hover:opacity-85 transition-opacity"
+                        >
+                          {pfp}
+                        </a>
+                      ) : (
+                        pfp
+                      );
+                    })()}
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={`/contestants/${entry.slug}`}
-                          className="truncate text-sm sm:text-base font-semibold tracking-tight text-ink hover:underline"
-                        >
-                          {entry.name}
-                        </a>
-                        {isLeader && (
-                          <span className="rounded-full border border-hairline bg-elevated px-2 py-0.5 text-[11px] font-mono font-medium text-ink">
-                            Leading
-                          </span>
-                        )}
-                      </div>
-                      <p className="truncate text-xs text-mute">{entry.tagline}</p>
+                      <a
+                        href={`/contestants/${entry.slug}`}
+                        className="block truncate text-sm font-semibold tracking-tight text-ink hover:underline"
+                      >
+                        {entry.name}
+                      </a>
+                      <p className="hidden sm:block truncate text-xs text-mute">{entry.tagline}</p>
+                      <p className="sm:hidden text-[11px] font-mono text-mute tabular-nums">
+                        {entry.percentage.toFixed(1)}% · {numberFormatter.format(entry.votes)}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Right: Stats + Vote Button */}
-                  <div className="flex items-center justify-between gap-4 sm:justify-end">
-                    <div className="text-left sm:text-right tabular-nums">
+                  {/* Right: Stats (desktop) + Short Vote Button */}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="hidden sm:block text-right tabular-nums">
                       <div className="text-sm font-semibold text-ink">
                         {entry.percentage.toFixed(1)}%
                       </div>
-                      <div className="text-xs font-mono text-mute">
+                      <div className="text-[11px] font-mono text-mute">
                         {numberFormatter.format(entry.votes)} votes
                       </div>
                     </div>
@@ -459,17 +493,21 @@ export default function LiveLeaderboard({
                       type="button"
                       disabled={disabled}
                       onClick={() => handleVote(entry)}
-                      className={`inline-flex h-9 min-w-[92px] items-center justify-center rounded-[6px] px-3 text-sm font-medium transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
-                        isLeader
-                          ? 'bg-primary text-on-primary hover:opacity-90'
-                          : 'border border-hairline bg-elevated text-ink hover:bg-soft'
+                      className={`inline-flex h-8 min-w-[68px] items-center justify-center rounded-[6px] px-2.5 text-xs font-medium transition-opacity cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                        isVotedTarget
+                          ? 'border border-link bg-link/10 text-link opacity-100!'
+                          : entry.rank === 1
+                            ? 'bg-primary text-on-primary hover:opacity-90'
+                            : 'border border-hairline bg-elevated text-ink hover:bg-soft'
                       }`}
                     >
                       {isVotingThis
-                        ? 'Voting…'
-                        : remainingVotes <= 0
-                          ? 'Limit Reached'
-                          : 'Vote'}
+                        ? '…'
+                        : isVotedTarget
+                          ? 'Voted'
+                          : !canVote
+                            ? 'Locked'
+                            : 'Vote'}
                     </button>
                   </div>
                 </div>
@@ -477,12 +515,10 @@ export default function LiveLeaderboard({
                 {/* Percentage Bar */}
                 <div
                   aria-hidden="true"
-                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-soft"
+                  className="mt-2 h-1 w-full overflow-hidden rounded-full bg-soft"
                 >
                   <div
-                    className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out ${
-                      isLeader ? 'bg-primary' : 'bg-ink/55'
-                    }`}
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-300 ease-out ${theme.bar}`}
                     style={{ transform: `scaleX(${Math.max(0.02, entry.percentage / 100)})` }}
                   />
                 </div>

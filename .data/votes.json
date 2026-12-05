@@ -1,18 +1,20 @@
 {
   "week": 13,
   "counts": {
-    "tanmay-singh": 48212,
-    "arishfa-khan": 46951,
+    "tanmay-singh": 48211,
+    "arishfa-khan": 46950,
     "qazi-ahmad-tauqeer": 41320,
     "aamrapali-dubey": 38740,
     "mahhi-vij": 34180,
     "yung-dsa": 29450,
     "uditi-singh": 24890
   },
-  "dailyVotes": {
-    "2026-12-05": {
-      "d49cb88e5e26c06372c74c3f": 3
+  "voterLocks": {
+    "f7838c3b54fb1634fb41baad": {
+      "count": 1,
+      "lastVoteAt": 1796472885184,
+      "votedForId": "tanmay-singh"
     }
   },
-  "updatedAt": "2026-12-05T11:40:06.101Z"
+  "updatedAt": "2026-12-05T12:14:45.184Z"
 }

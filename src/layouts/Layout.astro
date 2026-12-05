@@ -35,15 +35,24 @@ const {
     />
     <script is:inline>
       (function () {
-        try {
-          var saved = localStorage.getItem('bb-theme');
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = saved ? saved === 'dark' : prefersDark;
-          if (isDark) {
-            document.documentElement.classList.add('dark');
+        function applyTheme() {
+          try {
+            var saved = localStorage.getItem('bb-theme');
+            var mq = window.matchMedia('(prefers-color-scheme: dark)');
+            var isDark = saved ? saved === 'dark' : mq.matches;
+            var root = document.documentElement;
+            root.classList.toggle('dark', isDark);
+            root.style.colorScheme = isDark ? 'dark' : 'light';
             var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#0a0a0a');
-          }
+            if (meta) meta.setAttribute('content', isDark ? '#000000' : '#fafafa');
+          } catch (e) {}
+        }
+        applyTheme();
+        window.addEventListener('pageshow', applyTheme);
+        try {
+          window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+            if (!localStorage.getItem('bb-theme')) applyTheme();
+          });
         } catch (e) {}
       })();
     </script>
