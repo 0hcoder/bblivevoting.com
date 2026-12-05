@@ -1,0 +1,55 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SEASON_INFO } from '../data/contestants';
+import { NEWS_ITEMS } from '../data/news';
+
+const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+---
+
+<Layout
+  title="Bigg Boss 20 News & Weekend Ka Vaar Updates — bblivevoting.com"
+  description="Latest Bigg Boss 20 task updates, nomination recaps, and Weekend Ka Vaar highlights."
+>
+  <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+    <div class="max-w-2xl">
+      <p class="mono-eyebrow mb-3">{SEASON_INFO.title} • Updates</p>
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.04em] text-ink">
+        House News
+      </h1>
+      <p class="mt-3 text-base text-body">
+        Concise coverage of nominations, captaincy tasks, and Weekend Ka Vaar decisions.
+      </p>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+      {
+        NEWS_ITEMS.map((item) => (
+          <article class="flex flex-col justify-between rounded-[12px] border border-hairline bg-elevated p-6">
+            <div>
+              <div class="flex items-center justify-between gap-2 text-xs font-mono text-mute">
+                <span class="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-ink">
+                  {item.category}
+                </span>
+                <time datetime={item.publishedAt}>
+                  {dateFormatter.format(new Date(item.publishedAt))}
+                </time>
+              </div>
+
+              <h2 class="mt-4 text-lg font-semibold tracking-tight text-ink">
+                {item.title}
+              </h2>
+              <p class="mt-2 text-sm font-medium text-ink/85 leading-relaxed">
+                {item.summary}
+              </p>
+              <p class="mt-3 text-sm text-body leading-relaxed">{item.body}</p>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</Layout>

@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/* Class-based dark mode for Tailwind v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design Tokens mapped from DESIGN.md (Vercel Geist system)
+ * Light mode is the default; .dark overrides semantic surface/ink/hairline tokens.
+ */
+:root {
+  color-scheme: light;
+  --bg-canvas: #fafafa;
+  --bg-elevated: #ffffff;
+  --bg-soft: #f2f2f2;
+  --text-ink: #171717;
+  --text-body: #4d4d4d;
+  --text-mute: #8f8f8f;
+  --text-faint: #a1a1a1;
+  --border-hairline: #ebebeb;
+  --btn-primary-bg: #171717;
+  --btn-primary-fg: #ffffff;
+  --accent-link: #0070f3;
+  --accent-link-deep: #0761d1;
+  --accent-link-soft: #d3e5ff;
+  --status-error: #ee0000;
+  --status-error-deep: #c50000;
+  --status-warning: #f5a623;
+  --status-warning-soft: #ffefcf;
+  --status-warning-deep: #ab570a;
+  --shadow-whisper: 0px 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-floating: 0px 2px 2px rgba(0, 0, 0, 0.04), 0px 8px 16px -4px rgba(0, 0, 0, 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0a;
+  --bg-elevated: #111111;
+  --bg-soft: #1a1a1a;
+  --text-ink: #ededed;
+  --text-body: #a1a1a1;
+  --text-mute: #737373;
+  --text-faint: #525252;
+  --border-hairline: #262626;
+  --btn-primary-bg: #ededed;
+  --btn-primary-fg: #0a0a0a;
+  --accent-link: #3291ff;
+  --accent-link-deep: #0070f3;
+  --accent-link-soft: rgba(50, 145, 255, 0.16);
+  --status-error: #ff4d4d;
+  --status-error-deep: #ee0000;
+  --status-warning: #f5a623;
+  --status-warning-soft: rgba(245, 166, 35, 0.14);
+  --status-warning-deep: #f5a623;
+  --shadow-whisper: 0px 1px 1px rgba(0, 0, 0, 0.4);
+  --shadow-floating: 0px 2px 4px rgba(0, 0, 0, 0.5), 0px 8px 24px -4px rgba(0, 0, 0, 0.65);
+}
+
+@theme {
+  --font-sans: "Geist", "Inter", Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Geist Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-elevated: var(--bg-elevated);
+  --color-soft: var(--bg-soft);
+  --color-ink: var(--text-ink);
+  --color-body: var(--text-body);
+  --color-mute: var(--text-mute);
+  --color-faint: var(--text-faint);
+  --color-hairline: var(--border-hairline);
+  --color-primary: var(--btn-primary-bg);
+  --color-on-primary: var(--btn-primary-fg);
+  --color-link: var(--accent-link);
+  --color-link-deep: var(--accent-link-deep);
+  --color-link-soft: var(--accent-link-soft);
+  --color-error: var(--status-error);
+  --color-warning: var(--status-warning);
+  --color-warning-soft: var(--status-warning-soft);
+  --color-warning-deep: var(--status-warning-deep);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--text-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--text-body);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--text-ink);
+    text-wrap: balance;
+  }
+
+  a, button, input, select, textarea {
+    touch-action: manipulation;
+  }
+
+  /* Accessible focus ring across light and dark modes */
+  :focus-visible {
+    outline: 2px solid var(--accent-link);
+    outline-offset: 2px;
+  }
+
+  /* Ensure heading anchor links clear sticky header */
+  [id] {
+    scroll-margin-top: 84px;
+  }
+}
+
+/* DESIGN.md Hero Mesh Gradient — the single atmospheric decorative element */
+.hero-mesh {
+  background-image:
+    radial-gradient(at 18% 22%, rgba(0, 124, 240, 0.14) 0px, transparent 52%),
+    radial-gradient(at 82% 18%, rgba(121, 40, 202, 0.13) 0px, transparent 48%),
+    radial-gradient(at 52% 45%, rgba(255, 0, 128, 0.09) 0px, transparent 50%),
+    radial-gradient(at 78% 72%, rgba(0, 223, 216, 0.11) 0px, transparent 50%),
+    radial-gradient(at 24% 78%, rgba(249, 203, 40, 0.09) 0px, transparent 50%);
+}
+
+.dark .hero-mesh {
+  background-image:
+    radial-gradient(at 18% 22%, rgba(0, 124, 240, 0.22) 0px, transparent 52%),
+    radial-gradient(at 82% 18%, rgba(121, 40, 202, 0.22) 0px, transparent 48%),
+    radial-gradient(at 52% 45%, rgba(255, 0, 128, 0.14) 0px, transparent 50%),
+    radial-gradient(at 78% 72%, rgba(0, 223, 216, 0.14) 0px, transparent 50%),
+    radial-gradient(at 24% 78%, rgba(249, 203, 40, 0.12) 0px, transparent 50%);
+}
+
+/* Mono eyebrow label per DESIGN.md */
+.mono-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-mute);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

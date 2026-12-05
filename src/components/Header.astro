@@ -1,0 +1,188 @@
+---
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+
+const navLinks = [
+  { href: '/', label: 'Live Poll' },
+  { href: '/contestants', label: 'Contestants' },
+  { href: '/nominations', label: 'Nominations' },
+  { href: '/eliminations', label: 'Eliminations' },
+  { href: '/news', label: 'News' },
+  { href: '/how-to-vote', label: 'How to Vote' },
+];
+
+function isActive(href: string, current: string): boolean {
+  if (href === '/') return current === '/';
+  return current.startsWith(href);
+}
+---
+
+<header class="sticky top-0 z-40 border-b border-hairline bg-canvas/90 backdrop-blur-md">
+  <div class="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
+    <a
+      href="/"
+      translate="no"
+      class="inline-flex items-center gap-2.5 text-ink font-semibold tracking-tight text-base hover:opacity-80 transition-opacity"
+    >
+      <span
+        aria-hidden="true"
+        class="inline-flex h-6 w-6 items-center justify-center rounded-[6px] bg-primary text-on-primary text-xs font-mono font-medium"
+      >
+        BB
+      </span>
+      <span>bblivevoting</span>
+    </a>
+
+    <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-1">
+      {
+        navLinks.map((link) => {
+          const active = isActive(link.href, currentPath);
+          return (
+            <a
+              href={link.href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'rounded-full px-3 py-1.5 text-sm transition-colors',
+                active
+                  ? 'bg-soft text-ink font-medium'
+                  : 'text-body hover:text-ink hover:bg-soft/60',
+              ]}
+            >
+              {link.label}
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        id="theme-toggle"
+        aria-label="Toggle dark mode"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-hairline bg-elevated text-ink hover:bg-soft transition-colors cursor-pointer"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-4 w-4 block dark:hidden"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+        <svg
+          aria-hidden="true"
+          class="h-4 w-4 hidden dark:block"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      </button>
+
+      <a
+        href="/how-to-vote"
+        class="hidden sm:inline-flex h-8 items-center rounded-[6px] bg-primary px-3 text-sm font-medium text-on-primary hover:opacity-90 transition-opacity"
+      >
+        Official Vote
+      </a>
+
+      <button
+        type="button"
+        id="mobile-menu-toggle"
+        aria-expanded="false"
+        aria-controls="mobile-nav"
+        aria-label="Open navigation menu"
+        class="inline-flex md:hidden h-8 w-8 items-center justify-center rounded-[6px] border border-hairline bg-elevated text-ink hover:bg-soft transition-colors cursor-pointer"
+      >
+        <svg
+          aria-hidden="true"
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+        >
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <nav
+    id="mobile-nav"
+    aria-label="Mobile navigation"
+    class="hidden md:hidden border-t border-hairline bg-canvas px-4 py-3"
+  >
+    <div class="flex flex-col gap-1">
+      {
+        navLinks.map((link) => {
+          const active = isActive(link.href, currentPath);
+          return (
+            <a
+              href={link.href}
+              aria-current={active ? 'page' : undefined}
+              class:list={[
+                'rounded-[6px] px-3 py-2 text-sm transition-colors',
+                active
+                  ? 'bg-soft text-ink font-medium'
+                  : 'text-body hover:text-ink hover:bg-soft/60',
+              ]}
+            >
+              {link.label}
+            </a>
+          );
+        })
+      }
+    </div>
+  </nav>
+</header>
+
+<script is:inline>
+  (function () {
+    var themeBtn = document.getElementById('theme-toggle');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var isDark = root.classList.toggle('dark');
+        try {
+          localStorage.setItem('bb-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) {
+          meta.setAttribute('content', isDark ? '#0a0a0a' : '#fafafa');
+        }
+      });
+    }
+
+    var menuBtn = document.getElementById('mobile-menu-toggle');
+    var mobileNav = document.getElementById('mobile-nav');
+    if (menuBtn && mobileNav) {
+      menuBtn.addEventListener('click', function () {
+        var expanded = menuBtn.getAttribute('aria-expanded') === 'true';
+        menuBtn.setAttribute('aria-expanded', String(!expanded));
+        mobileNav.classList.toggle('hidden');
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !mobileNav.classList.contains('hidden')) {
+          mobileNav.classList.add('hidden');
+          menuBtn.setAttribute('aria-expanded', 'false');
+          menuBtn.focus();
+        }
+      });
+    }
+  })();
+</script>

@@ -1,0 +1,66 @@
+---
+import type { Contestant } from '../data/contestants';
+
+interface Props {
+  contestant: Contestant;
+}
+
+const { contestant } = Astro.props;
+
+const statusLabel =
+  contestant.status === 'nominated'
+    ? 'Nominated'
+    : contestant.status === 'safe'
+      ? 'Safe'
+      : `Eliminated (Wk ${contestant.eliminatedWeek ?? '?'})`;
+---
+
+<article class="flex flex-col justify-between rounded-[12px] border border-hairline bg-elevated p-6 transition-colors hover:border-ink/30">
+  <div>
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div
+          aria-hidden="true"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-canvas text-xs font-mono font-medium text-ink"
+        >
+          {contestant.initials}
+        </div>
+        <div class="min-w-0">
+          <h2 class="truncate text-base font-semibold tracking-tight text-ink">
+            <a href={`/contestants/${contestant.slug}`} class="hover:underline">
+              {contestant.name}
+            </a>
+          </h2>
+          <p class="truncate text-xs text-mute">{contestant.profession}</p>
+        </div>
+      </div>
+
+      <span
+        class:list={[
+          'shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-mono font-medium',
+          contestant.status === 'nominated'
+            ? 'border-ink/25 bg-soft text-ink'
+            : contestant.status === 'safe'
+              ? 'border-hairline bg-canvas text-body'
+              : 'border-hairline bg-canvas text-mute',
+        ]}
+      >
+        {statusLabel}
+      </span>
+    </div>
+
+    <p class="mt-4 text-sm text-body leading-relaxed line-clamp-2">
+      {contestant.bio}
+    </p>
+  </div>
+
+  <div class="mt-5 flex items-center justify-between border-t border-hairline pt-4 text-xs">
+    <span class="font-mono text-mute">{contestant.hometown}</span>
+    <a
+      href={`/contestants/${contestant.slug}`}
+      class="font-medium text-ink hover:text-link transition-colors"
+    >
+      View Profile &rarr;
+    </a>
+  </div>
+</article>

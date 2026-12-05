@@ -1,0 +1,141 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { CONTESTANTS, getContestantBySlug, SEASON_INFO } from '../../data/contestants';
+import { buildSnapshot } from '../../lib/vote-store';
+
+export const prerender = false;
+
+const { slug } = Astro.params;
+const contestant = slug ? getContestantBySlug(slug) : undefined;
+
+if (!contestant) {
+  return Astro.redirect('/contestants');
+}
+
+const snapshot = buildSnapshot();
+const liveEntry = snapshot.entries.find((e) => e.id === contestant.id);
+const numberFormatter = new Intl.NumberFormat('en-IN');
+
+const statusLabel =
+  contestant.status === 'nominated'
+    ? `Nominated • Week ${SEASON_INFO.currentWeek}`
+    : contestant.status === 'safe'
+      ? `Safe • Week ${SEASON_INFO.currentWeek}`
+      : `Eliminated • Week ${contestant.eliminatedWeek ?? '?'}`;
+---
+
+<Layout
+  title={`${contestant.name} — Bigg Boss 20 Profile & Live Votes | bblivevoting.com`}
+  description={`${contestant.name} (${contestant.profession}) profile, highlights, and live Bigg Boss 20 fan poll standing.`}
+>
+  <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+    <a
+      href="/contestants"
+      class="inline-flex items-center gap-1.5 text-sm text-body hover:text-ink transition-colors"
+    >
+      &larr; All Contestants
+    </a>
+
+    <div class="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-3">
+      <div class="lg:col-span-2 rounded-[16px] border border-hairline bg-elevated p-6 sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div
+              aria-hidden="true"
+              class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-hairline bg-canvas text-base font-mono font-medium text-ink"
+            >
+              {contestant.initials}
+            </div>
+            <div>
+              <p class="mono-eyebrow mb-1">{contestant.profession}</p>
+              <h1 class="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] text-ink">
+                {contestant.name}
+              </h1>
+              <p class="text-sm text-mute">{contestant.tagline}</p>
+            </div>
+          </div>
+
+          <span class="rounded-full border border-hairline bg-canvas px-3 py-1 text-xs font-mono font-medium text-ink">
+            {statusLabel}
+          </span>
+        </div>
+
+        <div class="mt-6 border-t border-hairline pt-6">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-ink">About</h2>
+          <p class="mt-2 text-base text-body leading-relaxed">{contestant.bio}</p>
+        </div>
+
+        <div class="mt-6 border-t border-hairline pt-6">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-ink">
+            Season {SEASON_INFO.seasonNumber} Highlights
+          </h2>
+          <ul class="mt-3 space-y-2">
+            {
+              contestant.highlights.map((item) => (
+                <li class="flex items-start gap-2.5 text-sm text-body">
+                  <span aria-hidden="true" class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-ink" />
+                  <span>{item}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+
+      <aside class="space-y-4">
+        <div class="rounded-[16px] border border-hairline bg-elevated p-6">
+          <p class="mono-eyebrow mb-2">Profile Details</p>
+          <dl class="divide-y divide-hairline text-sm">
+            <div class="flex justify-between py-2.5">
+              <dt class="text-mute">Hometown</dt>
+              <dd class="font-medium text-ink">{contestant.hometown}</dd>
+            </div>
+            <div class="flex justify-between py-2.5">
+              <dt class="text-mute">Profession</dt>
+              <dd class="font-medium text-ink">{contestant.profession}</dd>
+            </div>
+            <div class="flex justify-between py-2.5">
+              <dt class="text-mute">Status</dt>
+              <dd class="font-medium text-ink capitalize">{contestant.status}</dd>
+            </div>
+          </dl>
+        </div>
+
+        {
+          liveEntry ? (
+            <div class="rounded-[16px] border border-hairline bg-elevated p-6">
+              <p class="mono-eyebrow mb-2">Week {SEASON_INFO.currentWeek} Live Poll</p>
+              <div class="flex items-baseline justify-between tabular-nums">
+                <span class="text-3xl font-semibold tracking-tight text-ink">
+                  #{liveEntry.rank}
+                </span>
+                <span class="text-sm font-mono text-body">
+                  {liveEntry.percentage.toFixed(1)}% ({numberFormatter.format(liveEntry.votes)} votes)
+                </span>
+              </div>
+              <a
+                href="/#leaderboard-heading"
+                class="mt-5 inline-flex h-10 w-full items-center justify-center rounded-full bg-primary px-4 text-sm font-medium text-on-primary hover:opacity-90 transition-opacity"
+              >
+                Vote for {contestant.name}
+              </a>
+            </div>
+          ) : (
+            <div class="rounded-[16px] border border-hairline bg-elevated p-6">
+              <p class="mono-eyebrow mb-2">Voting Status</p>
+              <p class="text-sm text-body">
+                {contestant.name} is not in the Week {SEASON_INFO.currentWeek} nomination poll.
+              </p>
+              <a
+                href="/"
+                class="mt-4 inline-flex h-10 w-full items-center justify-center rounded-full border border-hairline bg-canvas px-4 text-sm font-medium text-ink hover:bg-soft transition-colors"
+              >
+                View Live Poll
+              </a>
+            </div>
+          )
+        }
+      </aside>
+    </div>
+  </div>
+</Layout>

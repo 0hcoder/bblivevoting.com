@@ -1,0 +1,61 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { CONTESTANTS, SEASON_INFO } from '../data/contestants';
+
+const eliminated = CONTESTANTS.filter((c) => c.status === 'eliminated').sort(
+  (a, b) => (b.eliminatedWeek ?? 0) - (a.eliminatedWeek ?? 0)
+);
+---
+
+<Layout
+  title="Bigg Boss 20 Eliminations & Eviction List — bblivevoting.com"
+  description="Complete timeline of Bigg Boss Season 20 eliminations, evictions, and house exits."
+>
+  <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+    <div class="max-w-2xl">
+      <p class="mono-eyebrow mb-3">{SEASON_INFO.title} • Eviction Log</p>
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.04em] text-ink">
+        Eliminations
+      </h1>
+      <p class="mt-3 text-base text-body">
+        Chronological record of housemates evicted from Bigg Boss {SEASON_INFO.seasonNumber}.
+      </p>
+    </div>
+
+    <div class="mt-10 overflow-hidden rounded-[16px] border border-hairline bg-elevated">
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead>
+            <tr class="border-b border-hairline bg-canvas text-xs font-mono uppercase tracking-wider text-mute">
+              <th class="px-6 py-3.5 font-medium">Week</th>
+              <th class="px-6 py-3.5 font-medium">Contestant</th>
+              <th class="px-6 py-3.5 font-medium">Profession</th>
+              <th class="px-6 py-3.5 font-medium">Summary</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-hairline">
+            {
+              eliminated.map((person) => (
+                <tr class="hover:bg-soft/30 transition-colors">
+                  <td class="whitespace-nowrap px-6 py-4 font-mono text-xs text-ink tabular-nums">
+                    Week {person.eliminatedWeek}
+                  </td>
+                  <td class="whitespace-nowrap px-6 py-4">
+                    <a
+                      href={`/contestants/${person.slug}`}
+                      class="font-semibold text-ink hover:underline"
+                    >
+                      {person.name}
+                    </a>
+                  </td>
+                  <td class="whitespace-nowrap px-6 py-4 text-body">{person.profession}</td>
+                  <td class="px-6 py-4 text-body">{person.bio}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</Layout>

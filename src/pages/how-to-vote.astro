@@ -1,0 +1,81 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { SEASON_INFO } from '../data/contestants';
+
+const steps = [
+  {
+    step: '01',
+    title: 'Open the JioHotstar App',
+    detail:
+      'Download or open the official JioHotstar app on Android or iOS. Official Bigg Boss voting is only accepted through the app.',
+  },
+  {
+    step: '02',
+    title: 'Sign In with Your Mobile Number',
+    detail:
+      'Log in using your Indian mobile number and verify via OTP so your account is eligible to submit official votes.',
+  },
+  {
+    step: '03',
+    title: `Navigate to ${SEASON_INFO.title}`,
+    detail: `Search for "${SEASON_INFO.title}" and open the show page. Scroll to the "Vote, Play & Win" banner while weekly voting lines are open.`,
+  },
+  {
+    step: '04',
+    title: 'Select & Submit Your Vote',
+    detail:
+      'Tap the nominated contestant you want to save and confirm your vote before the weekly Weekend Ka Vaar deadline.',
+  },
+];
+---
+
+<Layout
+  title="How to Vote Officially for Bigg Boss 20 on JioHotstar — bblivevoting.com"
+  description="Step-by-step guide to casting official Bigg Boss 20 eviction votes on JioHotstar, plus how our unofficial fan poll works."
+>
+  <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+    <div class="max-w-2xl">
+      <p class="mono-eyebrow mb-3">Official Voting Guide</p>
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.04em] text-ink">
+        How to Vote Officially
+      </h1>
+      <p class="mt-3 text-base text-body leading-relaxed">
+        Votes on <span translate="no" class="font-medium text-ink">bblivevoting.com</span> are an
+        unofficial community poll. To make your vote count toward official evictions, follow these steps on{' '}
+        <strong>JioHotstar</strong>.
+      </p>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      {
+        steps.map((s) => (
+          <div class="rounded-[12px] border border-hairline bg-elevated p-6">
+            <span class="mono-eyebrow text-link">Step {s.step}</span>
+            <h2 class="mt-2 text-lg font-semibold tracking-tight text-ink">{s.title}</h2>
+            <p class="mt-2 text-sm text-body leading-relaxed">{s.detail}</p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="mt-10 rounded-[16px] border border-hairline bg-elevated p-6 sm:p-8">
+      <p class="mono-eyebrow mb-2">Fan Poll Rules on bblivevoting.com</p>
+      <h2 class="text-xl font-semibold tracking-tight text-ink">
+        How We Keep This Leaderboard Fair
+      </h2>
+      <ul class="mt-4 space-y-2.5 text-sm text-body">
+        <li>• Limited to <strong>3 votes per user per day</strong> using IP + browser fingerprint checks.</li>
+        <li>• Protected by <strong>Cloudflare Turnstile</strong> bot verification and API rate limiting.</li>
+        <li>• Broadcasts updates instantaneously over <strong>Server-Sent Events (SSE)</strong> with no refresh required.</li>
+      </ul>
+      <div class="mt-6">
+        <a
+          href="/#leaderboard-heading"
+          class="inline-flex h-10 items-center justify-center rounded-full bg-primary px-5 text-sm font-medium text-on-primary hover:opacity-90 transition-opacity"
+        >
+          Back to Live Leaderboard
+        </a>
+      </div>
+    </div>
+  </div>
+</Layout>

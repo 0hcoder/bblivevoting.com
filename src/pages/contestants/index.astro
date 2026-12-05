@@ -1,0 +1,78 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import ContestantCard from '../../components/ContestantCard.astro';
+import { CONTESTANTS, SEASON_INFO, type ContestantStatus } from '../../data/contestants';
+
+export const prerender = false;
+
+const statusParam = Astro.url.searchParams.get('status') || 'all';
+const validStatuses: Array<'all' | ContestantStatus> = ['all', 'nominated', 'safe', 'eliminated'];
+const activeFilter = validStatuses.includes(statusParam as 'all' | ContestantStatus)
+  ? (statusParam as 'all' | ContestantStatus)
+  : 'all';
+
+const filtered =
+  activeFilter === 'all'
+    ? CONTESTANTS
+    : CONTESTANTS.filter((c) => c.status === activeFilter);
+
+const filters: Array<{ key: 'all' | ContestantStatus; label: string; count: number }> = [
+  { key: 'all', label: 'All Housemates', count: CONTESTANTS.length },
+  {
+    key: 'nominated',
+    label: 'Nominated',
+    count: CONTESTANTS.filter((c) => c.status === 'nominated').length,
+  },
+  { key: 'safe', label: 'Safe', count: CONTESTANTS.filter((c) => c.status === 'safe').length },
+  {
+    key: 'eliminated',
+    label: 'Eliminated',
+    count: CONTESTANTS.filter((c) => c.status === 'eliminated').length,
+  },
+];
+---
+
+<Layout
+  title="Bigg Boss 20 Contestants & Profiles — bblivevoting.com"
+  description="Browse all Bigg Boss Season 20 contestants, current nomination status, bios, and season highlights."
+>
+  <div class="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-16">
+    <div class="max-w-2xl">
+      <p class="mono-eyebrow mb-3">{SEASON_INFO.title} • Housemates</p>
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-[-0.04em] text-ink">
+        Contestants
+      </h1>
+      <p class="mt-3 text-base text-body">
+        Explore profiles, weekly status, and key task highlights for every contestant in the house.
+      </p>
+    </div>
+
+    <nav aria-label="Filter contestants by status" class="mt-8 flex flex-wrap gap-2">
+      {
+        filters.map((f) => {
+          const isCurrent = activeFilter === f.key;
+          const href = f.key === 'all' ? '/contestants' : `/contestants?status=${f.key}`;
+          return (
+            <a
+              href={href}
+              aria-current={isCurrent ? 'page' : undefined}
+              class:list={[
+                'inline-flex h-9 items-center gap-2 rounded-[64px] border px-4 text-sm font-medium transition-colors',
+                isCurrent
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-hairline bg-elevated text-ink hover:bg-soft',
+              ]}
+            >
+              <span>{f.label}</span>
+              <span class="font-mono text-xs opacity-75 tabular-nums">{f.count}</span>
+            </a>
+          );
+        })
+      }
+    </nav>
+
+    <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {filtered.map((contestant) => <ContestantCard contestant={contestant} />)}
+    </div>
+  </div>
+</Layout>
